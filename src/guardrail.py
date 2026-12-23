@@ -11,10 +11,8 @@ from sqlglot.errors import SqlglotError
 
 from src.db import connect_readonly, run_query
 
-ALLOWED_TABLES = frozenset({
-    "customers", "orders", "order_items", "order_payments", "order_reviews",
-    "products", "sellers", "geolocation", "category_translation",
-})
+
+
 BLOCKED_FUNCTIONS = frozenset({
     "glob", "query", "query_table", "getenv", "getvariable", "current_setting",
     "sleep_ms", "which_secret",
@@ -34,8 +32,7 @@ class GuardrailError(ValueError):
         super().__init__(message)
         self.repairable = repairable  # True for syntax mistakes, never for policy
 
-
-def validate(sql: str, allowed_tables: frozenset[str] = ALLOWED_TABLES) -> exp.Expression:
+def validate(sql: str, allowed_tables: frozenset[str]) -> exp.Expression:
     """Return the parsed query, or raise GuardrailError."""
     try:
         parsed = sqlglot.parse(sql, read="duckdb")
@@ -90,8 +87,7 @@ def execute_validated(
         return run_query(con, sql, timeout_s=timeout_s, max_rows=max_rows)
     finally:
         con.close()
-
-
-def safe_execute(sql: str, db_path: Path | None = None, **limits):
-    validate(sql)
+        
+def safe_execute(sql: str, allowed_tables: frozenset[str], db_path: Path | None = None, **limits):
+    validate(sql, allowed_tables)
     return execute_validated(sql, db_path, **limits)
