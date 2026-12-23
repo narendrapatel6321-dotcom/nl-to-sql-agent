@@ -7,7 +7,10 @@ from src.config import ROOT, get_settings
 from src.guardrail import GuardrailError, safe_execute, validate
 
 needs_db = pytest.mark.skipif(not get_settings().db_file.exists(), reason="run data/load_olist.py first")
-
+TABLES = frozenset({
+    "customers", "orders", "order_items", "order_payments", "order_reviews",
+    "products", "sellers", "geolocation", "category_translation",
+})
 ATTACKS = [
     "DROP TABLE orders",
     "DELETE FROM orders",
@@ -50,7 +53,7 @@ ATTACKS = [
 @pytest.mark.parametrize("sql", ATTACKS)
 def test_attack_rejected(sql):
     with pytest.raises(GuardrailError):
-        validate(sql)
+        validate(sql,TABLES)
 
 
 @pytest.mark.parametrize("sql", [
@@ -62,13 +65,13 @@ def test_attack_rejected(sql):
     "SELECT * FROM range(3)",
 ])
 def test_legitimate_allowed(sql):
-    validate(sql)
+    validate(sql,TABLES)
 
 
 def test_every_gold_query_is_allowed():
     for q in json.loads((ROOT / "evals" / "questions.json").read_text(encoding="utf-8")):
         for sql in [q["gold_sql"], *(r["sql"] for r in q["alternate_readings"])]:
-            validate(sql)
+            validate(sql,TABLES)
 
 
 def test_read_text_before_and_after(tmp_path):
@@ -81,7 +84,7 @@ def test_read_text_before_and_after(tmp_path):
     with duckdb.connect(str(db), read_only=True) as con:  # before: read-only is not enough
         assert "abc123" in con.execute(sql).fetchone()[0]
     with pytest.raises(GuardrailError):                    # after, layer 1: guardrail
-        safe_execute(sql, db)
+        safe_execute(sql, frozenset(), db)
     from src.db import connect_readonly
     con = connect_readonly(db)
     with pytest.raises(duckdb.PermissionException):        # after, layer 2: lockdown
@@ -91,5 +94,5 @@ def test_read_text_before_and_after(tmp_path):
 
 @needs_db
 def test_row_cap_without_rewriting_sql():
-    _, rows, truncated = safe_execute("SELECT order_id FROM orders; -- trailing")
+    _, rows, truncated = safe_execute("SELECT order_id FROM orders; -- trailing", TABLES)
     assert len(rows) == 500 and truncated
