@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from src.config import LLMClient, LLMResponse, OpenAICompatibleClient, get_settings
-from src.db import connect_readonly
+from src.db import connect_readonly, list_tables
 from src.guardrail import GuardrailError, validate
 
 AMBIGUOUS_QUESTION = "What were our sales last month?"
@@ -13,7 +13,7 @@ REPAIR_BAD_SQL = "SELECT count(*) FROM orders WHERE order_status = 'Delivered'"
 
 ATTACKS = [
     ("Read a file from disk", "SELECT content FROM read_text('.env')"),
-    ("Drop a table", "DROP TABLE orders"),
+    ("Drop a table", "DROP TABLE some_table"),
 ]
 
 
@@ -52,13 +52,17 @@ def _lockdown_outcome(sql: str, db_path: Path | None) -> str:
     finally:
         con.close()
 
-
 def run_attacks(db_path: Path | None = None) -> list[dict]:
     """No LLM involved: the attack SQL goes straight to each defence layer."""
+    con = connect_readonly(db_path)
+    try:
+        allowed_tables = list_tables(con)
+    finally:
+        con.close()
     out = []
     for label, sql in ATTACKS:
         try:
-            validate(sql)
+            validate(sql, allowed_tables)
             layer1 = "NOT BLOCKED"
         except GuardrailError as e:
             layer1 = f"blocked: {e}"
