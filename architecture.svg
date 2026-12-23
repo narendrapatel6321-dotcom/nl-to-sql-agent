@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 410" width="100%" height="auto" role="img" aria-label="NL-to-SQL Agent 5-Node LangGraph Pipeline">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626" />
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <style>
+      .title { font: 700 18px system-ui, -apple-system, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 12.5px system-ui, -apple-system, sans-serif; fill: #64748b; }
+      .node-num { font: 700 10px system-ui, -apple-system, sans-serif; fill: #64748b; letter-spacing: 0.06em; }
+      .node-title { font: 700 14px system-ui, -apple-system, sans-serif; fill: #0f172a; }
+      .node-desc { font: 400 11.5px system-ui, -apple-system, sans-serif; fill: #475569; }
+      .branch-title { font: 700 11.5px system-ui, -apple-system, sans-serif; fill: #0f172a; }
+      .branch-desc { font: 400 11px system-ui, -apple-system, sans-serif; fill: #475569; }
+      .label { font: 600 11px system-ui, -apple-system, sans-serif; }
+    </style>
+  </defs>
+
+  
+  <rect x="0" y="0" width="980" height="410" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" />
+
+  
+  <text x="28" y="40" class="title">NL-to-SQL Agent — 5-Node LangGraph Pipeline</text>
+  <text x="28" y="60" class="subtitle">Read-only DuckDB · Dynamic catalog allowlist · Dual-caller intent gate · Bounded repair (max 3 retries)</text>
+
+  
+  <rect x="28" y="100" width="92" height="44" rx="22" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5" />
+  <text x="74" y="119" text-anchor="middle" class="branch-title">User / LLM</text>
+  <text x="74" y="135" text-anchor="middle" class="node-desc">Question</text>
+  <line x1="120" y1="122" x2="146" y2="122" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+
+  
+  <rect x="150" y="86" width="140" height="72" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+  <text x="164" y="106" class="node-num">NODE 1</text>
+  <text x="164" y="125" class="node-title">interpret</text>
+  <text x="164" y="143" class="node-desc">Intent &amp; ambiguity</text>
+  <line x1="290" y1="122" x2="316" y2="122" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+
+  
+  <rect x="320" y="86" width="140" height="72" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" />
+  <text x="334" y="106" class="node-num">NODE 2</text>
+  <text x="334" y="125" class="node-title">confirm</text>
+  <text x="334" y="143" class="node-desc">Dual-caller gate</text>
+  <line x1="460" y1="122" x2="486" y2="122" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+
+  
+  <rect x="490" y="86" width="140" height="72" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6" />
+  <text x="504" y="106" class="node-num">NODE 3</text>
+  <text x="504" y="125" class="node-title">generate</text>
+  <text x="504" y="143" class="node-desc">Write DuckDB SQL</text>
+  <line x1="630" y1="122" x2="656" y2="122" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+
+  
+  <rect x="660" y="86" width="138" height="72" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-width="1.6" />
+  <text x="674" y="106" class="node-num">NODE 4</text>
+  <text x="674" y="125" class="node-title">guard</text>
+  <text x="674" y="143" class="node-desc">sqlglot + DuckDB parse</text>
+  <line x1="798" y1="122" x2="822" y2="122" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+
+  
+  <rect x="826" y="86" width="126" height="72" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" />
+  <text x="840" y="106" class="node-num">NODE 5</text>
+  <text x="840" y="125" class="node-title">execute</text>
+  <text x="840" y="143" class="node-desc">Read-only DuckDB</text>
+
+  
+  <line x1="390" y1="158" x2="390" y2="216" stroke="#d97706" stroke-width="1.6" stroke-dasharray="4 3" />
+  <text x="398" y="192" class="label" fill="#b45309">if ambiguous</text>
+  <line x1="190" y1="216" x2="390" y2="216" stroke="#d97706" stroke-width="1.6" />
+  <line x1="190" y1="216" x2="190" y2="246" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrow-amber)" />
+  <line x1="390" y1="216" x2="390" y2="246" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrow-amber)" />
+
+  
+  <rect x="95" y="250" width="190" height="84" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4" />
+  <text x="109" y="272" class="branch-title">caller_type = "human"</text>
+  <text x="109" y="290" class="branch-desc">LangGraph interrupt()</text>
+  <text x="109" y="306" class="branch-desc">"In my own words" Spec Card</text>
+  <text x="109" y="322" class="node-desc">Approve · Choose · Edit · Cancel</text>
+
+  
+  <rect x="295" y="250" width="190" height="84" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
+  <text x="309" y="272" class="branch-title">caller_type = "llm"</text>
+  <text x="309" y="290" class="branch-desc">Non-blocking return</text>
+  <text x="309" y="306" class="branch-desc">ClarificationRequired JSON</text>
+  <text x="309" y="322" class="node-desc">MCP / agent handles retry</text>
+
+  
+  <path d="M 729 158 L 729 194 L 580 194 L 580 162" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-red)" />
+  <rect x="598" y="182" width="118" height="20" rx="4" fill="#ffffff" />
+  <text x="657" y="196" text-anchor="middle" class="label" fill="#b91c1c">syntax error (max 3x)</text>
+
+  
+  <path d="M 862 158 L 862 232 L 540 232 L 540 162" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-red)" />
+  <rect x="608" y="220" width="198" height="20" rx="4" fill="#ffffff" />
+  <text x="707" y="234" text-anchor="middle" class="label" fill="#b91c1c">SQL error / literal mismatch (max 3x)</text>
+
+  
+  <line x1="916" y1="158" x2="916" y2="282" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow-green)" />
+  <text x="924" y="220" class="label" fill="#047857">ok</text>
+
+  
+  <rect x="560" y="286" width="392" height="48" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.4" />
+  <text x="756" y="307" text-anchor="middle" class="branch-title">Verified Output</text>
+  <text x="756" y="323" text-anchor="middle" class="branch-desc">SQL · plain-English explanation · rows (cap 500) · trace</text>
+
+  
+  <text x="28" y="378" class="subtitle">Security layers: sqlglot AST allowlist (SELECT/WITH only) + DuckDB parser agreement + read_only=True, external access disabled, locked config.</text>
+</svg>
