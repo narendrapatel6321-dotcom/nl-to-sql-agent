@@ -64,9 +64,25 @@ def rule_hits(question: str) -> list[tuple[str, list[str]]]:
 
 
 GATE_PROMPT = """You check whether a data question can be answered without asking the user.
-Set needs_confirmation to true only if two reasonable readings would give materially
-different results AND the business definitions below do not settle it (for example an
-undefined metric, entity, time window or threshold). A defined term is not ambiguous.
+A term explicitly settled by the business definitions below is NOT ambiguous.
+Otherwise, set needs_confirmation to true whenever a careful analyst would ask one quick
+clarifying question before writing SQL because two reasonable readings would give
+materially different results. Check specifically for:
+- Metric or column collision: a term could map to more than one column or formula
+  (e.g., item price vs. payment value, row count vs. distinct orders/customers).
+- Ranking or vague threshold: words like "best", "top", "worst", "popular", "high-value",
+  or "underperforming" without an explicit metric, tie-breaker, or minimum sample size.
+- Inclusion / status scope: whether canceled, refunded, pending, or uncategorized rows
+  belong in the result when the question does not say.
+- Time window or date column: vague windows like "recent", "latest", or "trend", or
+  multiple timestamp columns when the question does not specify which one.
+
+Do NOT silently pick a default for any of the above—set needs_confirmation to true and
+state your proposed default inside paraphrased_spec and assumptions_made.
+Set needs_confirmation to false only when the metric, scope, ranking rule, and date
+reference are all explicit or settled by the business definitions below (or the query is
+a literal lookup).
+
 Reply with one JSON object and nothing else, with these keys:
 confidence (0 to 1), needs_confirmation (boolean), paraphrased_spec (string),
 assumptions_made (list of strings), clarifying_choices (list of strings or null),
