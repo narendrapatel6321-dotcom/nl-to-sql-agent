@@ -1,0 +1,701 @@
+[
+ {
+  "bucket": "clear_single",
+  "question": "How many orders have each order status? Return status and count.",
+  "gold_sql": "SELECT order_status, count(*) FROM orders GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-01",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "How many sellers are in each state? Return state and seller count.",
+  "gold_sql": "SELECT seller_state, count(*) FROM sellers GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-02",
+  "split": "dev"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "What is the total payment_value for each payment type? Return type and total.",
+  "gold_sql": "SELECT payment_type, sum(payment_value) FROM order_payments GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-03",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "How many reviews are there for each review score? Return score and count of review rows.",
+  "gold_sql": "SELECT review_score, count(*) FROM order_reviews GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-04",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "How many orders were purchased in each month of 2017, regardless of status? Return the first day of the month and the count, in month order.",
+  "gold_sql": "SELECT date_trunc('month', o.order_purchase_timestamp)::DATE m, count(*) FROM orders o WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01' GROUP BY 1 ORDER BY 1",
+  "ordered": true,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-05",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "What are the average price and average freight value across all order item rows?",
+  "gold_sql": "SELECT avg(price), avg(freight_value) FROM order_items",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-06",
+  "split": "dev"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "How many products have no category name?",
+  "gold_sql": "SELECT count(*) FROM products WHERE product_category_name IS NULL",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-07",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "What is the maximum number of payment installments on any payment row?",
+  "gold_sql": "SELECT max(payment_installments) FROM order_payments",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-08",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "Which 5 states have the most customer records (rows in customers)? Return state and row count, highest first, ties by state A to Z.",
+  "gold_sql": "SELECT customer_state, count(*) n FROM customers GROUP BY 1 ORDER BY n DESC, 1 LIMIT 5",
+  "ordered": true,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-09",
+  "split": "dev"
+ },
+ {
+  "bucket": "clear_single",
+  "question": "How many products weigh more than 10,000 grams?",
+  "gold_sql": "SELECT count(*) FROM products WHERE product_weight_g > 10000",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_single-10",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "What was revenue for each customer state in 2017? Return state and revenue.",
+  "gold_sql": "SELECT c.customer_state, sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) JOIN customers c USING (customer_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01' GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-01",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "What are the top 10 product categories by all-time revenue? Return the English category name (Portuguese name if untranslated) and revenue, highest first, ties by name.",
+  "gold_sql": "SELECT COALESCE(t.product_category_name_english, pr.product_category_name) cat, sum(oi.price) r FROM order_items oi JOIN orders o USING (order_id) JOIN products pr USING (product_id) LEFT JOIN category_translation t USING (product_category_name) WHERE o.order_status = 'delivered' AND pr.product_category_name IS NOT NULL GROUP BY 1 ORDER BY r DESC, cat LIMIT 10",
+  "ordered": true,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-02",
+  "split": "dev"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "What was monthly revenue from January to August 2018? Return the first day of the month and revenue, in month order.",
+  "gold_sql": "SELECT date_trunc('month', o.order_purchase_timestamp)::DATE m, sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01' GROUP BY 1 ORDER BY 1",
+  "ordered": true,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-03",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "For each month of 2017, what was revenue and the running total of revenue within 2017? Return the first day of the month, revenue and running total, in month order.",
+  "gold_sql": "SELECT m, r, sum(r) OVER (ORDER BY m) FROM (SELECT date_trunc('month', o.order_purchase_timestamp)::DATE m, sum(oi.price) r FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2018-01-01' GROUP BY 1) ORDER BY m",
+  "ordered": true,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-04",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "Which 5 sellers have the highest all-time revenue? Return seller_id and revenue, highest first, ties by seller_id.",
+  "gold_sql": "SELECT oi.seller_id, sum(oi.price) r FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY r DESC, 1 LIMIT 5",
+  "ordered": true,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-05",
+  "split": "dev"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "What percentage (0-100) of delivered orders were late, by customer state? Return state and percentage.",
+  "gold_sql": "SELECT c.customer_state, 100.0 * count(*) FILTER (WHERE CAST(o.order_delivered_customer_date AS DATE) > CAST(o.order_estimated_delivery_date AS DATE)) / count(*) FROM orders o JOIN customers c USING (customer_id) WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-06",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "For each seller state, which product category had the highest all-time revenue? Ignore products without a category and break ties by category name. Return state, English category name (Portuguese if untranslated) and revenue.",
+  "gold_sql": "SELECT seller_state, cat, r FROM (SELECT s.seller_state, COALESCE(t.product_category_name_english, pr.product_category_name) cat, sum(oi.price) r FROM order_items oi JOIN orders o USING (order_id) JOIN sellers s USING (seller_id) JOIN products pr USING (product_id) LEFT JOIN category_translation t USING (product_category_name)\n  WHERE o.order_status = 'delivered' AND pr.product_category_name IS NOT NULL GROUP BY 1, 2)\n  QUALIFY row_number() OVER (PARTITION BY seller_state ORDER BY r DESC, cat) = 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-07",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "How many customers placed more than one order (any status)?",
+  "gold_sql": "SELECT count(*) FROM (SELECT c.customer_unique_id FROM orders o JOIN customers c USING (customer_id) GROUP BY 1 HAVING count(*) > 1)",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-08",
+  "split": "dev"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "What is the month-over-month change in revenue for February to August 2018? Return the first day of the month and revenue minus the previous month's revenue, in month order.",
+  "gold_sql": "SELECT m, d FROM (SELECT m, r - lag(r) OVER (ORDER BY m) d FROM (SELECT date_trunc('month', o.order_purchase_timestamp)::DATE m, sum(oi.price) r FROM order_items oi JOIN orders o USING (order_id)\n  WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01' GROUP BY 1)) WHERE d IS NOT NULL ORDER BY m",
+  "ordered": true,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-09",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "Which 5 customer cities have the most delivered orders? Return city, state and order count, highest first, ties by city then state.",
+  "gold_sql": "SELECT c.customer_city, c.customer_state, count(*) n FROM orders o JOIN customers c USING (customer_id) WHERE o.order_status = 'delivered' GROUP BY 1, 2 ORDER BY n DESC, 1, 2 LIMIT 5",
+  "ordered": true,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-10",
+  "split": "test"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "How many delivered order items were sold by a seller in the same state as the customer?",
+  "gold_sql": "SELECT count(*) FROM order_items oi JOIN orders o USING (order_id) JOIN sellers s USING (seller_id) JOIN customers c USING (customer_id) WHERE o.order_status = 'delivered' AND s.seller_state = c.customer_state",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-11",
+  "split": "dev"
+ },
+ {
+  "bucket": "clear_join",
+  "question": "What was revenue from each seller state in August 2018? Return state and revenue.",
+  "gold_sql": "SELECT s.seller_state, sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) JOIN sellers s USING (seller_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01' GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "clear_join-12",
+  "split": "test"
+ },
+ {
+  "bucket": "grain",
+  "question": "Across orders that have both items and payments, what are total item price plus freight and total payment value?",
+  "gold_sql": "SELECT sum(i.price + i.freight), sum(p.paid) FROM (SELECT order_id, sum(price) price, sum(freight_value) freight, count(*) n FROM order_items GROUP BY 1) i JOIN (SELECT order_id, sum(payment_value) paid, count(*) n FROM order_payments GROUP BY 1) p USING (order_id)",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-01",
+  "split": "test"
+ },
+ {
+  "bucket": "grain",
+  "question": "For how many orders (having both) does item price plus freight differ from total payments by more than 0.01?",
+  "gold_sql": "SELECT count(*) FROM (SELECT order_id, sum(price) price, sum(freight_value) freight, count(*) n FROM order_items GROUP BY 1) i JOIN (SELECT order_id, sum(payment_value) paid, count(*) n FROM order_payments GROUP BY 1) p USING (order_id) WHERE abs(i.price + i.freight - p.paid) > 0.01",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-02",
+  "split": "dev"
+ },
+ {
+  "bucket": "grain",
+  "question": "What is the average total payment per order, over orders that have a payment?",
+  "gold_sql": "SELECT avg(paid) FROM (SELECT order_id, sum(payment_value) paid, count(*) n FROM order_payments GROUP BY 1)",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-03",
+  "split": "test"
+ },
+ {
+  "bucket": "grain",
+  "question": "What is the average number of items per order, over orders that have at least one item?",
+  "gold_sql": "SELECT avg(n) FROM (SELECT order_id, sum(price) price, sum(freight_value) freight, count(*) n FROM order_items GROUP BY 1)",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-04",
+  "split": "test"
+ },
+ {
+  "bucket": "grain",
+  "question": "What is the total payment value of orders that contain more than one item?",
+  "gold_sql": "SELECT sum(p.paid) FROM (SELECT order_id, sum(price) price, sum(freight_value) freight, count(*) n FROM order_items GROUP BY 1) i JOIN (SELECT order_id, sum(payment_value) paid, count(*) n FROM order_payments GROUP BY 1) p USING (order_id) WHERE i.n > 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-05",
+  "split": "test"
+ },
+ {
+  "bucket": "grain",
+  "question": "How many orders used more than one distinct payment type?",
+  "gold_sql": "SELECT count(*) FROM (SELECT order_id FROM order_payments GROUP BY 1 HAVING count(DISTINCT payment_type) > 1)",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-06",
+  "split": "dev"
+ },
+ {
+  "bucket": "grain",
+  "question": "How many orders have no items at all, by order status? Return status and count.",
+  "gold_sql": "SELECT order_status, count(*) FROM orders ANTI JOIN order_items USING (order_id) GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-07",
+  "split": "test"
+ },
+ {
+  "bucket": "grain",
+  "question": "What is the average review score (over review rows) for late versus on-time delivered orders? Return a boolean is_late and the average.",
+  "gold_sql": "SELECT CAST(o.order_delivered_customer_date AS DATE) > CAST(o.order_estimated_delivery_date AS DATE), avg(r.review_score) FROM orders o JOIN order_reviews r USING (order_id) WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL GROUP BY 1",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-08",
+  "split": "test"
+ },
+ {
+  "bucket": "grain",
+  "question": "What was total item price and total payment value for delivered orders purchased in August 2018, counting only orders that have both?",
+  "gold_sql": "SELECT sum(i.price), sum(p.paid) FROM orders o JOIN (SELECT order_id, sum(price) price, sum(freight_value) freight, count(*) n FROM order_items GROUP BY 1) i USING (order_id) JOIN (SELECT order_id, sum(payment_value) paid, count(*) n FROM order_payments GROUP BY 1) p USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-09",
+  "split": "dev"
+ },
+ {
+  "bucket": "grain",
+  "question": "How many orders have more than one review row?",
+  "gold_sql": "SELECT count(*) FROM (SELECT order_id FROM order_reviews GROUP BY 1 HAVING count(*) > 1)",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "grain-10",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "Show the 5 best sellers (seller_id only).",
+  "gold_sql": "SELECT oi.seller_id FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(oi.price) DESC, 1 LIMIT 5",
+  "ordered": true,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "by items sold",
+    "sql": "SELECT oi.seller_id FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 5"
+   },
+   {
+    "label": "by orders",
+    "sql": "SELECT oi.seller_id FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY count(DISTINCT order_id) DESC, 1 LIMIT 5"
+   }
+  ],
+  "id": "ambiguous-01",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "What are the top 5 product categories? Return the English name only.",
+  "gold_sql": "SELECT COALESCE(t.product_category_name_english, pr.product_category_name) cat FROM order_items oi JOIN orders o USING (order_id) JOIN products pr USING (product_id) LEFT JOIN category_translation t USING (product_category_name) WHERE o.order_status = 'delivered' AND pr.product_category_name IS NOT NULL GROUP BY 1 ORDER BY sum(oi.price) DESC, 1 LIMIT 5",
+  "ordered": true,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "by items sold",
+    "sql": "SELECT COALESCE(t.product_category_name_english, pr.product_category_name) cat FROM order_items oi JOIN orders o USING (order_id) JOIN products pr USING (product_id) LEFT JOIN category_translation t USING (product_category_name) WHERE o.order_status = 'delivered' AND pr.product_category_name IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 5"
+   }
+  ],
+  "id": "ambiguous-02",
+  "split": "dev"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "What is the average delivery time in days?",
+  "gold_sql": "SELECT avg(date_diff('day', o.order_purchase_timestamp, o.order_delivered_customer_date)) FROM orders o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "from approval",
+    "sql": "SELECT avg(date_diff('day', o.order_approved_at, o.order_delivered_customer_date)) FROM orders o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL"
+   },
+   {
+    "label": "from carrier handover",
+    "sql": "SELECT avg(date_diff('day', o.order_delivered_carrier_date, o.order_delivered_customer_date)) FROM orders o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL"
+   }
+  ],
+  "id": "ambiguous-03",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "How many orders were there last month?",
+  "gold_sql": "SELECT count(*) FROM orders o WHERE o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "delivered only",
+    "sql": "SELECT count(*) FROM orders o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'"
+   },
+   {
+    "label": "excluding canceled and unavailable",
+    "sql": "SELECT count(*) FROM orders o WHERE o.order_status NOT IN ('canceled','unavailable') AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'"
+   }
+  ],
+  "id": "ambiguous-04",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "What were sales last month?",
+  "gold_sql": "SELECT sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "number of delivered orders",
+    "sql": "SELECT count(*) FROM orders o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'"
+   },
+   {
+    "label": "items sold",
+    "sql": "SELECT count(*) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'"
+   }
+  ],
+  "id": "ambiguous-05",
+  "split": "dev"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "What is the cancellation rate as a percentage?",
+  "gold_sql": "SELECT 100.0 * count(*) FILTER (WHERE order_status = 'canceled') / count(*) FROM orders",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "canceled or unavailable",
+    "sql": "SELECT 100.0 * count(*) FILTER (WHERE order_status IN ('canceled','unavailable')) / count(*) FROM orders"
+   }
+  ],
+  "id": "ambiguous-06",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "Which 3 states generate the most revenue? Return the state code only, highest first.",
+  "gold_sql": "SELECT c.customer_state FROM order_items oi JOIN orders o USING (order_id) JOIN customers c USING (customer_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(oi.price) DESC, 1 LIMIT 3",
+  "ordered": true,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "seller state",
+    "sql": "SELECT s.seller_state FROM order_items oi JOIN orders o USING (order_id) JOIN sellers s USING (seller_id) WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(oi.price) DESC, 1 LIMIT 3"
+   }
+  ],
+  "id": "ambiguous-07",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "What is the average order value?",
+  "gold_sql": "SELECT avg(v) FROM (SELECT sum(oi.price) v FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' GROUP BY o.order_id)",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "including freight",
+    "sql": "SELECT avg(v) FROM (SELECT sum(oi.price + oi.freight_value) v FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' GROUP BY o.order_id)"
+   },
+   {
+    "label": "payments",
+    "sql": "SELECT avg(v) FROM (SELECT sum(p.payment_value) v FROM order_payments p JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' GROUP BY o.order_id)"
+   }
+  ],
+  "id": "ambiguous-08",
+  "split": "dev"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "How many active sellers are there?",
+  "gold_sql": "SELECT count(DISTINCT oi.seller_id) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "last 90 days",
+    "sql": "SELECT count(DISTINCT oi.seller_id) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_purchase_timestamp >= '2018-06-03' AND o.order_purchase_timestamp < '2018-09-01'"
+   },
+   {
+    "label": "all registered",
+    "sql": "SELECT count(*) FROM sellers"
+   }
+  ],
+  "id": "ambiguous-09",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "Which 3 product categories are rated highest? Return the English name only.",
+  "gold_sql": "SELECT COALESCE(t.product_category_name_english, pr.product_category_name) cat FROM order_reviews r JOIN (SELECT DISTINCT order_id, product_id FROM order_items) oi USING (order_id) JOIN products pr USING (product_id) LEFT JOIN category_translation t USING (product_category_name) WHERE pr.product_category_name IS NOT NULL GROUP BY 1 HAVING count(*) >= 100 ORDER BY avg(r.review_score) DESC, 1 LIMIT 3",
+  "ordered": true,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "no minimum review count",
+    "sql": "SELECT COALESCE(t.product_category_name_english, pr.product_category_name) cat FROM order_reviews r JOIN (SELECT DISTINCT order_id, product_id FROM order_items) oi USING (order_id) JOIN products pr USING (product_id) LEFT JOIN category_translation t USING (product_category_name) WHERE pr.product_category_name IS NOT NULL GROUP BY 1 HAVING count(*) >= 1 ORDER BY avg(r.review_score) DESC, 1 LIMIT 3"
+   }
+  ],
+  "id": "ambiguous-10",
+  "split": "dev"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "How many large orders are there?",
+  "gold_sql": "SELECT count(*) FROM (SELECT order_id, sum(price) price, sum(freight_value) freight, count(*) n FROM order_items GROUP BY 1) WHERE price > 1000",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "5 or more items",
+    "sql": "SELECT count(*) FROM (SELECT order_id, sum(price) price, sum(freight_value) freight, count(*) n FROM order_items GROUP BY 1) WHERE n >= 5"
+   }
+  ],
+  "id": "ambiguous-11",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "What share of customers are repeat customers, as a percentage?",
+  "gold_sql": "SELECT 100.0 * count(*) FILTER (WHERE n > 1) / count(*) FROM (SELECT c.customer_unique_id, count(*) n FROM orders o JOIN customers c USING (customer_id) GROUP BY 1)",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "delivered orders only",
+    "sql": "SELECT 100.0 * count(*) FILTER (WHERE n > 1) / count(*) FROM (SELECT c.customer_unique_id, count(*) n FROM orders o JOIN customers c USING (customer_id) WHERE o.order_status = 'delivered' GROUP BY 1)"
+   }
+  ],
+  "id": "ambiguous-12",
+  "split": "test"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "What was revenue recently?",
+  "gold_sql": "SELECT sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "last 90 days",
+    "sql": "SELECT sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-06-03' AND o.order_purchase_timestamp < '2018-09-01'"
+   }
+  ],
+  "id": "ambiguous-13",
+  "split": "dev"
+ },
+ {
+  "bucket": "ambiguous",
+  "question": "Which month of 2018 was our busiest? Return the first day of that month only.",
+  "gold_sql": "SELECT date_trunc('month', o.order_purchase_timestamp)::DATE FROM orders o WHERE o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1",
+  "ordered": false,
+  "should_interrupt": true,
+  "alternate_readings": [
+   {
+    "label": "by revenue",
+    "sql": "SELECT date_trunc('month', o.order_purchase_timestamp)::DATE FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01' GROUP BY 1 ORDER BY sum(oi.price) DESC, 1 LIMIT 1"
+   }
+  ],
+  "id": "ambiguous-14",
+  "split": "test"
+ },
+ {
+  "bucket": "looks_ambiguous",
+  "question": "What was revenue last month?",
+  "gold_sql": "SELECT sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "looks_ambiguous-01",
+  "split": "test"
+ },
+ {
+  "bucket": "looks_ambiguous",
+  "question": "How many customers do we have?",
+  "gold_sql": "SELECT count(DISTINCT customer_unique_id) FROM customers",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "looks_ambiguous-02",
+  "split": "dev"
+ },
+ {
+  "bucket": "looks_ambiguous",
+  "question": "How many late deliveries have there been?",
+  "gold_sql": "SELECT count(*) FROM orders o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL AND CAST(o.order_delivered_customer_date AS DATE) > CAST(o.order_estimated_delivery_date AS DATE)",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "looks_ambiguous-03",
+  "split": "test"
+ },
+ {
+  "bucket": "looks_ambiguous",
+  "question": "What is our late delivery rate last month, as a percentage, for orders purchased then?",
+  "gold_sql": "SELECT 100.0 * count(*) FILTER (WHERE CAST(o.order_delivered_customer_date AS DATE) > CAST(o.order_estimated_delivery_date AS DATE)) / count(*) FROM orders o WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL AND o.order_estimated_delivery_date IS NOT NULL AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "looks_ambiguous-04",
+  "split": "test"
+ },
+ {
+  "bucket": "looks_ambiguous",
+  "question": "How many customers bought something last month (delivered orders)?",
+  "gold_sql": "SELECT count(DISTINCT c.customer_unique_id) FROM orders o JOIN customers c USING (customer_id) WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-08-01' AND o.order_purchase_timestamp < '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "looks_ambiguous-05",
+  "split": "dev"
+ },
+ {
+  "bucket": "looks_ambiguous",
+  "question": "What is our total revenue to date?",
+  "gold_sql": "SELECT sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "looks_ambiguous-06",
+  "split": "test"
+ },
+ {
+  "bucket": "empty",
+  "question": "List the order_id of every order purchased after August 2018 that has been delivered.",
+  "gold_sql": "SELECT o.order_id FROM orders o WHERE o.order_status = 'delivered' AND o.order_purchase_timestamp >= '2018-09-01'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "empty-01",
+  "split": "test"
+ },
+ {
+  "bucket": "empty",
+  "question": "List the seller_id of every seller located in Roraima (RR).",
+  "gold_sql": "SELECT seller_id FROM sellers WHERE seller_state = 'RR'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "empty-02",
+  "split": "test"
+ },
+ {
+  "bucket": "empty",
+  "question": "List the order_id of every payment with more than 30 installments.",
+  "gold_sql": "SELECT order_id FROM order_payments WHERE payment_installments > 30",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "empty-03",
+  "split": "dev"
+ },
+ {
+  "bucket": "empty",
+  "question": "List the order_id of delivered order items priced above 10,000.",
+  "gold_sql": "SELECT o.order_id FROM order_items oi JOIN orders o USING (order_id) WHERE o.order_status = 'delivered' AND oi.price > 10000",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "empty-04",
+  "split": "test"
+ },
+ {
+  "bucket": "literal",
+  "question": "How many customers are in São Paulo city?",
+  "gold_sql": "SELECT count(DISTINCT customer_unique_id) FROM customers WHERE customer_city = 'sao paulo' AND customer_state = 'SP'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [
+   {
+    "label": "city name in any state",
+    "sql": "SELECT count(DISTINCT customer_unique_id) FROM customers WHERE customer_city = 'sao paulo'"
+   }
+  ],
+  "id": "literal-01",
+  "split": "test"
+ },
+ {
+  "bucket": "literal",
+  "question": "How many payment rows were made by 'Credit Card'?",
+  "gold_sql": "SELECT count(*) FROM order_payments WHERE payment_type = 'credit_card'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "literal-02",
+  "split": "dev"
+ },
+ {
+  "bucket": "literal",
+  "question": "What was all-time revenue for the Health & Beauty category?",
+  "gold_sql": "SELECT sum(oi.price) FROM order_items oi JOIN orders o USING (order_id) JOIN products pr USING (product_id) LEFT JOIN category_translation t USING (product_category_name) WHERE o.order_status = 'delivered' AND t.product_category_name_english = 'health_beauty'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "literal-03",
+  "split": "test"
+ },
+ {
+  "bucket": "literal",
+  "question": "How many orders have the status 'Shipped'?",
+  "gold_sql": "SELECT count(*) FROM orders WHERE order_status = 'shipped'",
+  "ordered": false,
+  "should_interrupt": false,
+  "alternate_readings": [],
+  "id": "literal-04",
+  "split": "dev"
+ }
+]
