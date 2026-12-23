@@ -80,12 +80,14 @@ def summarise(results: list[dict]) -> dict:
         "by_bucket": {b: f"{sum(v)}/{len(v)}" for b, v in buckets.items()},
     }
 
-
-def run(split: str, context: str, llm: LLMClient) -> dict:
+def run(split: str, context: str, llm: LLMClient, semantic_path: Path | None = None) -> dict:
     items = [q for q in json.loads(QUESTIONS.read_text(encoding="utf-8")) if q["split"] == split]
     con = connect_readonly()
-    system = system_prompt(schema_text(con), context)
-    con.close()
+    try:
+        system = system_prompt(schema_text(con), context, semantic_path)
+    finally:
+        con.close()
+      
     results = []
     for i, item in enumerate(items, 1):
         results.append(evaluate(item, system, llm))
@@ -106,13 +108,13 @@ def run(split: str, context: str, llm: LLMClient) -> dict:
         "results": saved,
     }
 
-
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
     ap.add_argument("--context", choices=["schema", "semantic"], default="schema")
+    ap.add_argument("--semantic", type=Path, default=ROOT / "data" / "semantic_layer.yaml")
     args = ap.parse_args()
-    report = run(args.split, args.context, OpenAICompatibleClient())
+    report = run(args.split, args.context, OpenAICompatibleClient(), args.semantic)
     RESULTS.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = RESULTS / f"baseline_{args.context}_{args.split}_{stamp}.json"
