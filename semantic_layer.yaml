@@ -1,0 +1,36 @@
+# Business definitions. Edit using dev questions only, never test questions.
+as_of_date: "2018-08-31"   # last complete data day; treat as the present
+relative_dates:
+  last_month: {start: "2018-08-01", end: "2018-08-31", note: inclusive}
+  filtering: "For timestamps use >= start AND < the day after end."
+
+metrics:
+  revenue:
+    sql: SUM(oi.price)
+    from: order_items oi JOIN orders o USING (order_id)
+    filter: o.order_status = 'delivered'
+    date_column: o.order_purchase_timestamp
+    note: Excludes freight_value. Do not use payment_value.
+  late_delivery:
+    condition: CAST(order_delivered_customer_date AS DATE) > CAST(order_estimated_delivery_date AS DATE)
+    filter: >-
+      order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL
+      AND order_estimated_delivery_date IS NOT NULL
+    note: The filter is also the denominator of the late rate.
+  customers:
+    sql: COUNT(DISTINCT customer_unique_id)
+    note: customer_id is one per order, not one per person.
+
+traps:
+  - order_items, order_payments and order_reviews can each have several rows per order. Aggregate each to one row per order before joining them to one another.
+  - payment_value is already the amount of that payment row. Never multiply it by payment_installments.
+  - Some orders have no items, so an inner join to order_items drops them.
+  - review_id is not unique, and an order can have several reviews.
+  - Some products have no category, and some categories have no English translation. Use LEFT JOIN to category_translation.
+  - geolocation has many rows per zip prefix and inconsistent city spellings. Aggregate before joining.
+
+literals:
+  - customer_city and seller_city are lowercase, mostly without accents (sao paulo).
+  - State codes are two uppercase letters (SP, RJ).
+  - order_status and payment_type are lowercase with underscores (delivered, credit_card).
+  - Category names are Portuguese; English names are in category_translation, lowercase with underscores.
