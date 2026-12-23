@@ -23,16 +23,15 @@ QUESTIONS = ROOT / "evals" / "questions.json"
 RESULTS = ROOT / "evals" / "results"
 
 
-def execute(sql: str):
+def execute(sql: str, db_path: Path | None = None):
     """Fresh connection per query, so nothing carries over between questions."""
-    con = connect_readonly()
+    con = connect_readonly(db_path)
     try:
         return run_query(con, sql)
     finally:
         con.close()
 
-
-def evaluate(item: dict, system: str, llm: LLMClient) -> dict:
+def evaluate(item: dict, system: str, llm: LLMClient, db_path: Path | None = None) -> dict:
     out = {"id": item["id"], "bucket": item["bucket"], "correct": False, "any_reading": False}
     try:
         reply = llm.complete(system, item["question"])
@@ -41,12 +40,12 @@ def evaluate(item: dict, system: str, llm: LLMClient) -> dict:
     out |= {"sql": extract_sql(reply.text), "model": reply.model, "latency_s": reply.latency_s,
             "prompt_tokens": reply.prompt_tokens, "completion_tokens": reply.completion_tokens}
     try:
-        cols, rows, truncated = execute(out["sql"])
+        cols, rows, truncated = execute(out["sql"], db_path)
     except Exception as e:
         return out | {"status": "exec_error", "error": str(e)[:300]}
 
     def matches(gold_sql: str) -> bool:
-        g_cols, g_rows, _ = execute(gold_sql)
+        g_cols, g_rows, _ = execute(gold_sql, db_path)
         return not truncated and results_match(g_rows, rows, len(g_cols), len(cols), item["ordered"])
 
     out["correct"] = matches(item["gold_sql"])
@@ -80,18 +79,26 @@ def summarise(results: list[dict]) -> dict:
         "by_bucket": {b: f"{sum(v)}/{len(v)}" for b, v in buckets.items()},
     }
 
-def run(split: str, context: str, llm: LLMClient, semantic_path: Path | None = None) -> dict:
-    items = [q for q in json.loads(QUESTIONS.read_text(encoding="utf-8")) if q["split"] == split]
-    con = connect_readonly()
+
+def run(
+    split: str,
+    context: str,
+    llm: LLMClient,
+    semantic_path: Path | None = None,
+    db_path: Path | None = None,
+    questions_path: Path = QUESTIONS,
+) -> dict:
+    items = [q for q in json.loads(questions_path.read_text(encoding="utf-8")) if q["split"] == split]
+    con = connect_readonly(db_path)
     try:
         system = system_prompt(schema_text(con), context, semantic_path)
     finally:
         con.close()
-      
     results = []
     for i, item in enumerate(items, 1):
-        results.append(evaluate(item, system, llm))
+        results.append(evaluate(item, system, llm, db_path))
         print(f"\r{i}/{len(items)}", end="", flush=True)
+
     print()
     if split == "test":  # keep what paired comparisons need, nothing to tune on
         keep = ("id", "bucket", "status", "correct", "any_reading")
@@ -102,7 +109,7 @@ def run(split: str, context: str, llm: LLMClient, semantic_path: Path | None = N
         "split": split,
         "context": context,
         "model": next((r["model"] for r in results if "model" in r), None),
-        "questions_sha256": hashlib.sha256(QUESTIONS.read_bytes()).hexdigest()[:12],
+        "questions_sha256": hashlib.sha256(questions_path.read_bytes()).hexdigest()[:12],
         "system_sha256": hashlib.sha256(system.encode()).hexdigest()[:12],
         "summary": summarise(results),
         "results": saved,
@@ -113,8 +120,10 @@ def main() -> None:
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
     ap.add_argument("--context", choices=["schema", "semantic"], default="schema")
     ap.add_argument("--semantic", type=Path, default=ROOT / "data" / "semantic_layer.yaml")
+    ap.add_argument("--db", type=Path, default=None, help="Path to DuckDB file (defaults to .env DB_PATH)")
+    ap.add_argument("--questions", type=Path, default=QUESTIONS)
     args = ap.parse_args()
-    report = run(args.split, args.context, OpenAICompatibleClient(), args.semantic)
+    report = run(args.split, args.context, OpenAICompatibleClient(), args.semantic, args.db, args.questions)
     RESULTS.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = RESULTS / f"baseline_{args.context}_{args.split}_{stamp}.json"
@@ -123,7 +132,6 @@ def main() -> None:
     if report["summary"]["api_errors"]:
         print("INCOMPLETE: some API calls failed. Re-run before recording these numbers.")
     print(f"saved {path}")
-
 
 if __name__ == "__main__":
     main()
