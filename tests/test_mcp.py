@@ -35,7 +35,10 @@ def test_exactly_two_tools_and_no_approval_parameter():
 
 
 def test_inspect_schema_returns_tables_and_locked_definitions():
-    out = call(build_server(Mock()), "inspect_database_schema")
+    out = call(
+    build_server(Mock(), semantic_path=ROOT / "data" / "semantic_layer.yaml"),
+    "inspect_database_schema",
+                    )
     assert {line.split("(")[0] for line in out["tables"]} == TABLES
     layer = out["semantic_layer"]
     assert layer["as_of_date"] == "2018-08-31"
@@ -107,4 +110,4 @@ def test_app_script_runs_without_error():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(ROOT / "src" / "app.py"), default_timeout=30).run()
     assert not at.exception
-    assert at.title[0].value == "Olist NL-to-SQL agent"
+    assert at.title[0].value == "NL-to-SQL agent"
