@@ -33,7 +33,12 @@ def connect_readonly(
     )
     con.execute("SET lock_configuration = true")  # must be last
     return con
-
+    
+def list_tables(con: duckdb.DuckDBPyConnection) -> frozenset[str]:
+    rows = con.execute(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
+    ).fetchall()
+    return frozenset(r[0].lower() for r in rows)
 
 def run_query(
     con: duckdb.DuckDBPyConnection,
