@@ -14,8 +14,8 @@ from pydantic import ValidationError
 from sqlglot import exp
 
 from src.config import LLMClient
-from src.db import connect_readonly
-from src.guardrail import ALLOWED_TABLES, GuardrailError, execute_validated, validate
+from src.db import connect_readonly, list_tables
+from src.guardrail import GuardrailError, execute_validated, validate
 from src.prompts import extract_sql, schema_text, system_prompt
 from src.state import AgentState, ClarificationRequired, IntentInterpretation
 
@@ -38,26 +38,9 @@ VARIANTS = {  # cumulative: each adds one component to the previous
 }
 
 
-# ---------------------------------------------------------------- intent rules
-# Only for wording the semantic layer does NOT settle. "revenue" and "customers"
-# are defined there, so they never trigger.
-RULES: list[tuple[str, str, str | None, list[str]]] = [
-    ("money basis is unclear",
-     r"\b(sales|order value|gmv|spend|spent|turnover)\b",
-     r"\b(revenue|price|freight|payments?|paid)\b",
-     ["Item price only (the revenue definition)", "Item price plus freight", "Amount paid (payment_value)"]),
-    ("time window is vague",
-     r"\b(recent|recently|lately)\b",
-     None,
-     ["Last month (August 2018)", "Last 90 days up to 2018-08-31"]),
-    ("customer could mean person or per-order record",
-     r"\bcustomer (accounts?|ids?)\b",
-     r"\bunique\b",
-     ["Unique people (customer_unique_id)", "Per-order records (customer_id)"]),
-]
+RULES: list[tuple[str, str, str | None, list[str]]] = []
 
-
-def rule_hits(question: str) -> list[tuple[str, list[str]]]:
+def rule_hits(question: str, rules: list[tuple[str, str, str | None, list[str]]]) -> list[tuple[str, list[str]]]:
     q = question.lower()
     return [(reason, choices) for reason, trigger, unless, choices in RULES
             if re.search(trigger, q) and not (unless and re.search(unless, q))]
@@ -107,7 +90,11 @@ def _fold(value: str) -> str:
     return "".join(w for w in re.split(r"[^a-z0-9]+", text.lower()) if w != "and")
 
 
-def literal_mismatches(tree: exp.Expression, db_path: Path | None) -> list[str]:
+def literal_mismatches(
+    tree: exp.Expression,
+    db_path: Path | None,
+    allowed_tables: frozenset[str],
+) -> list[str]:
     """Find `column = 'x'` / `column IN (...)` where 'x' is not a stored value but a
     differently written version of it is. No such evidence means no repair."""
     pairs: list[tuple[exp.Column, str]] = []
@@ -125,8 +112,7 @@ def literal_mismatches(tree: exp.Expression, db_path: Path | None) -> list[str]:
             pairs += [(col, v.this) for v in values if v.is_string]
     if not pairs:
         return []
-
-    tables = [t for t in tree.find_all(exp.Table) if t.name.lower() in ALLOWED_TABLES]
+    tables = [t for t in tree.find_all(exp.Table) if t.name.lower() in allowed_tables]
     aliases = {t.alias_or_name.lower(): t.name.lower() for t in tables}
     hints: list[str] = []
     con = connect_readonly(db_path)
@@ -195,14 +181,24 @@ def _plain(value):
 
 # ------------------------------------------------------------------------ nodes
 class Nodes:
-    def __init__(self, llm: LLMClient, variant: Variant, db_path: Path | None = None):
-        self.llm, self.variant, self.db_path = llm, variant, db_path
-        con = connect_readonly(db_path)
-        try:
-            schema = schema_text(con)
-        finally:
-            con.close()
-        self.system = system_prompt(schema, "semantic" if variant.semantic else "schema")
+    def __init__(
+    self,
+    llm: LLMClient,
+    variant: Variant,
+    db_path: Path | None = None,
+    semantic_path: Path | None = None,
+):
+    self.llm, self.variant, self.db_path = llm, variant, db_path
+    con = connect_readonly(db_path)
+    try:
+        schema = schema_text(con)
+        self.allowed_tables = list_tables(con)
+    finally:
+        con.close()
+    self.rules: list[tuple[str, str, str | None, list[str]]] = []
+    self.system = system_prompt(
+        schema, "semantic" if variant.semantic else "schema", semantic_path
+    )
 
     def _call(self, state: AgentState, system: str, user: str) -> tuple[str, dict]:
         r = self.llm.complete(system, user)
@@ -216,7 +212,7 @@ class Nodes:
     def interpret(self, state: AgentState) -> dict:
         if not self.variant.gate:
             return {}
-        hits = rule_hits(state["question"])
+        hits = rule_hits(state["question"], self.rules)
         text, usage = self._call(state, GATE_PROMPT.format(context=self.system.split("\n\n", 1)[1]),
                                  state["question"])
         parsed = parse_interpretation(text)
@@ -271,7 +267,7 @@ class Nodes:
 
     def guard(self, state: AgentState) -> dict:
         try:
-            validate(state["sql"])
+            validate(state["sql"], self.allowed_tables)
         except GuardrailError as e:
             return self._failure(state, f"Guardrail: {e}", e.repairable)
         return {"error": None}
@@ -283,10 +279,10 @@ class Nodes:
         except Exception as e:  # DuckDB errors and timeouts feed the repair loop
             return self._failure(state, f"{type(e).__name__}: {e}"[:1500], True)
 
-        tree = validate(sql)
+        tree = validate(sql, self.allowed_tables)
         warnings = list(state["warnings"])
         if self.variant.repair and looks_empty(rows, truncated):
-            hints = literal_mismatches(tree, self.db_path)
+            hints = literal_mismatches(tree, self.db_path, self.allowed_tables)
             repeated = any(a["sql"] == sql for a in state["attempts"])
             if hints and state["retries"] < MAX_RETRIES and not repeated:
                 return self._failure(state, "Empty result, probably from a literal mismatch. "
