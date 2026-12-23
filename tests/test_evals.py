@@ -52,6 +52,6 @@ def test_runner_with_oracle(split):
         def complete(self, system, user):
             return LLMResponse(f"```sql\n{gold[user]}\n```", "oracle", 1, 1, 0.0)
 
-    report = run(split, "semantic", Oracle())
+    report = run(split, "semantic", Oracle(), semantic_path=ROOT / "data" / "semantic_layer.yaml")
     assert report["summary"]["accuracy"] == 1.0
     assert ("sql" in report["results"][0]) == (split == "dev")
