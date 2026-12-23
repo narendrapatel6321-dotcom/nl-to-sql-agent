@@ -13,8 +13,13 @@ from src.nodes import VARIANTS, Nodes, Variant
 from src.state import AgentState, CallerType
 
 
-def build_graph(llm: LLMClient, variant: Variant = VARIANTS["gate"], db_path: Path | None = None):
-    n = Nodes(llm, variant, db_path)
+def build_graph(
+    llm: LLMClient,
+    variant: Variant = VARIANTS["gate"],
+    db_path: Path | None = None,
+    semantic_path: Path | None = None,
+):
+    n = Nodes(llm, variant, db_path, semantic_path)
     g = StateGraph(AgentState)
     for name in ("interpret", "confirm", "generate", "guard", "execute"):
         g.add_node(name, getattr(n, name))
