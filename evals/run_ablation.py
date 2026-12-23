@@ -14,10 +14,11 @@ import statistics
 import time
 from collections import defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 from evals.run_baseline import QUESTIONS, RESULTS, execute
 from evals.scorer import results_match, wilson
-from src.config import LLMClient, OpenAICompatibleClient
+from src.config import LLMClient, OpenAICompatibleClient, ROOT
 from src.graph import ask, build_graph
 from src.nodes import GATE_PROMPT, VARIANTS
 
@@ -95,14 +96,21 @@ def summarise(results: list[dict], gate: bool) -> dict:
         "task_success_by_bucket": {b: f"{sum(v)}/{len(v)}" for b, v in buckets.items()},
     }
 
-
-def run(variant: str, split: str, llm: LLMClient) -> dict:
+def run(
+    variant: str,
+    split: str,
+    llm: LLMClient,
+    semantic_path: Path | None = None,
+    delay_s: float = 0.0,
+) -> dict:
     items = [q for q in json.loads(QUESTIONS.read_text(encoding="utf-8")) if q["split"] == split]
-    graph = build_graph(llm, VARIANTS[variant])
+    graph = build_graph(llm, VARIANTS[variant], semantic_path=semantic_path)
     results = []
     for i, item in enumerate(items, 1):
         results.append(evaluate(item, graph))
         print(f"\r{i}/{len(items)}", end="", flush=True)
+        if delay_s > 0 and i < len(items):
+            time.sleep(delay_s)
     print()
     keep = ("id", "bucket", "status", "correct", "any_reading", "interrupted")
     return {
@@ -114,14 +122,15 @@ def run(variant: str, split: str, llm: LLMClient) -> dict:
         "results": [{k: r[k] for k in keep} for r in results] if split == "test" else results,
     }
 
-
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", choices=list(VARIANTS), required=True)
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
+    ap.add_argument("--semantic", type=Path, default=ROOT / "data" / "semantic_layer.yaml")
+    ap.add_argument("--delay", type=float, default=0.0, help="Seconds to wait between items")
     args = ap.parse_args()
     llm = OpenAICompatibleClient()
-    report = run(args.variant, args.split, llm) | {"model": llm.model}
+    report = run(args.variant, args.split, llm, args.semantic, args.delay) | {"model": llm.model}
     RESULTS.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = RESULTS / f"ablation_{args.variant}_{args.split}_{stamp}.json"
