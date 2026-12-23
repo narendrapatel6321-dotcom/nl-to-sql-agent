@@ -22,8 +22,7 @@ from src.config import LLMClient, OpenAICompatibleClient, ROOT
 from src.graph import ask, build_graph
 from src.nodes import GATE_PROMPT, VARIANTS
 
-
-def evaluate(item: dict, graph) -> dict:
+def evaluate(item: dict, graph, db_path: Path | None = None) -> dict:
     out = {"id": item["id"], "bucket": item["bucket"], "should_interrupt": item["should_interrupt"],
            "interrupted": False, "correct": False, "any_reading": False}
     start = time.perf_counter()
@@ -41,10 +40,10 @@ def evaluate(item: dict, graph) -> dict:
         return out | {"status": "exec_error", "error": res["error"][:300]}
 
     # Re-execute for raw types, so scoring is identical to the baseline runner.
-    cols, rows, truncated = execute(res["sql"])
+    cols, rows, truncated = execute(res["sql"], db_path)
 
     def matches(gold_sql: str) -> bool:
-        g_cols, g_rows, _ = execute(gold_sql)
+        g_cols, g_rows, _ = execute(gold_sql, db_path)
         return not truncated and results_match(g_rows, rows, len(g_cols), len(cols), item["ordered"])
 
     out["correct"] = matches(item["gold_sql"])
@@ -95,19 +94,20 @@ def summarise(results: list[dict], gate: bool) -> dict:
         "mean_tokens": statistics.mean(r["tokens"] for r in scored) if n else None,
         "task_success_by_bucket": {b: f"{sum(v)}/{len(v)}" for b, v in buckets.items()},
     }
-
 def run(
     variant: str,
     split: str,
     llm: LLMClient,
     semantic_path: Path | None = None,
     delay_s: float = 0.0,
+    db_path: Path | None = None,
+    questions_path: Path = QUESTIONS,
 ) -> dict:
-    items = [q for q in json.loads(QUESTIONS.read_text(encoding="utf-8")) if q["split"] == split]
-    graph = build_graph(llm, VARIANTS[variant], semantic_path=semantic_path)
+    items = [q for q in json.loads(questions_path.read_text(encoding="utf-8")) if q["split"] == split]
+    graph = build_graph(llm, VARIANTS[variant], db_path=db_path, semantic_path=semantic_path)
     results = []
     for i, item in enumerate(items, 1):
-        results.append(evaluate(item, graph))
+        results.append(evaluate(item, graph, db_path))
         print(f"\r{i}/{len(items)}", end="", flush=True)
         if delay_s > 0 and i < len(items):
             time.sleep(delay_s)
@@ -116,7 +116,7 @@ def run(
     return {
         "variant": variant,
         "split": split,
-        "questions_sha256": hashlib.sha256(QUESTIONS.read_bytes()).hexdigest()[:12],
+        "questions_sha256": hashlib.sha256(questions_path.read_bytes()).hexdigest()[:12],
         "prompt_sha256": hashlib.sha256((graph.system_prompt + GATE_PROMPT).encode()).hexdigest()[:12],
         "summary": summarise(results, VARIANTS[variant].gate),
         "results": [{k: r[k] for k in keep} for r in results] if split == "test" else results,
@@ -128,9 +128,11 @@ def main() -> None:
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
     ap.add_argument("--semantic", type=Path, default=ROOT / "data" / "semantic_layer.yaml")
     ap.add_argument("--delay", type=float, default=0.0, help="Seconds to wait between items")
+    ap.add_argument("--db", type=Path, default=None, help="Path to DuckDB file (defaults to .env DB_PATH)")
+    ap.add_argument("--questions", type=Path, default=QUESTIONS)
     args = ap.parse_args()
     llm = OpenAICompatibleClient()
-    report = run(args.variant, args.split, llm, args.semantic, args.delay) | {"model": llm.model}
+    report = run(args.variant, args.split, llm, args.semantic, args.delay, args.db, args.questions) | {"model": llm.model}
     RESULTS.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = RESULTS / f"ablation_{args.variant}_{args.split}_{stamp}.json"
