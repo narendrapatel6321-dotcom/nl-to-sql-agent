@@ -145,8 +145,8 @@ def render_attacks(rows: list[dict]) -> None:
         "Layer 2: DuckDB lockdown": r["lockdown"]} for r in rows]))
 
 
-st.title("Olist NL-to-SQL agent")
-st.caption("Read-only analytics over the Olist e-commerce data, as of 2018-08-31. "
+st.title("NL-to-SQL agent")
+st.caption("Read-only analytics over the connected DuckDB database. "
            "Every query passes an AST guardrail and runs on a locked-down DuckDB connection.")
 
 ready = demo.llm_configured()
@@ -155,7 +155,7 @@ if not ready:
                "Questions and demos 1 and 3 are disabled; the attack demo still works.")
 
 st.text_input("Ask a question", key="question", max_chars=500, disabled=not ready,
-              placeholder="e.g. Which 5 product categories had the most revenue?")
+              placeholder="Ask a question about the connected database")
 st.button("Ask", key="ask", type="primary", disabled=not ready, on_click=_run_typed)
 
 c1, c2, c3 = st.columns(3)
