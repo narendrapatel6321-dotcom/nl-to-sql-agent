@@ -188,17 +188,17 @@ class Nodes:
     db_path: Path | None = None,
     semantic_path: Path | None = None,
 ):
-    self.llm, self.variant, self.db_path = llm, variant, db_path
-    con = connect_readonly(db_path)
-    try:
-        schema = schema_text(con)
-        self.allowed_tables = list_tables(con)
-    finally:
-        con.close()
-    self.rules: list[tuple[str, str, str | None, list[str]]] = []
-    self.system = system_prompt(
-        schema, "semantic" if variant.semantic else "schema", semantic_path
-    )
+        self.llm, self.variant, self.db_path = llm, variant, db_path
+        con = connect_readonly(db_path)
+        try:
+            schema = schema_text(con)
+            self.allowed_tables = list_tables(con)
+        finally:
+            con.close()
+        self.rules: list[tuple[str, str, str | None, list[str]]] = []
+        self.system = system_prompt(
+            schema, "semantic" if variant.semantic else "schema", semantic_path
+        )
 
     def _call(self, state: AgentState, system: str, user: str) -> tuple[str, dict]:
         r = self.llm.complete(system, user)
