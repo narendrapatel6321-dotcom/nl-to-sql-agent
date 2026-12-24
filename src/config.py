@@ -9,7 +9,7 @@ from typing import Protocol
 
 from openai import OpenAI
 from pydantic import SecretStr
-from pydantic-settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[1]
 
